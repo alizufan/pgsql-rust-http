@@ -1,0 +1,6 @@
+comment = 'HTTP client for PostgreSQL, written in Rust'
+default_version = '@CARGO_VERSION@'
+module_pathname = 'http_rust'
+relocatable = false
+superuser = true
+trusted = false

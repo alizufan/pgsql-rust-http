@@ -1,0 +1,47 @@
+# Tests the extension and packages it for one PostgreSQL version:
+#
+#   docker build -f Dockerfile.package --build-arg PG=19 --output dist .
+#
+# This writes dist/http_rust-<version>-pg19-linux-<arch>.tar.gz. Unpack it in / of a Debian-based
+# postgres image. Building on Debian 12 keeps the result compatible with newer releases too.
+
+ARG PG=19
+
+FROM rust:1-bookworm AS rust
+RUN cargo install cargo-pgrx --version 0.20.1 --locked
+
+FROM postgres:${PG}-bookworm AS build
+ARG PG
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential ca-certificates clang libclang-dev pkg-config postgresql-server-dev-${PG} \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home dev \
+ && mkdir /work /out \
+ && chown dev /work /out /usr/share/postgresql/${PG}/extension /usr/lib/postgresql/${PG}/lib
+COPY --from=rust --chown=dev /usr/local/rustup /usr/local/rustup
+COPY --from=rust --chown=dev /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH USER=dev
+# PostgreSQL refuses to run as root, which the tests need.
+USER dev
+WORKDIR /work
+RUN cargo pgrx init --pg${PG} /usr/bin/pg_config
+COPY --chown=dev . .
+
+# Docker runs this stage and the next one at the same time.
+FROM build AS test
+ARG PG
+RUN cargo pgrx test pg${PG} && touch /tmp/tests-passed
+
+FROM build AS package
+ARG PG
+RUN cargo pgrx package --pg-config /usr/bin/pg_config --out-dir /tmp/package \
+      --no-default-features --features pg${PG}
+# Makes the package depend on the tests.
+COPY --from=test /tmp/tests-passed /tmp/
+RUN version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) \
+ && tar -C /tmp/package --owner=0 --group=0 -czf \
+      "/out/http_rust-${version}-pg${PG}-linux-$(dpkg --print-architecture).tar.gz" usr
+
+FROM scratch
+COPY --from=package /out/ /

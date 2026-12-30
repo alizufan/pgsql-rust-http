@@ -1,0 +1,6 @@
+*
+!.cargo
+!src
+!Cargo.toml
+!Cargo.lock
+!http_rust.control
