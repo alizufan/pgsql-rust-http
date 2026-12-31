@@ -201,3 +201,7 @@ PostgreSQL server and a small HTTP server, so they need no internet access.
 GitHub Actions then runs the tests on every supported PostgreSQL version and publishes the
 packages. If any of them fails, nothing is published. To try the build without publishing, start
 the Release workflow by hand from the Actions tab.
+
+## License
+
+[MIT](LICENSE)
