@@ -39,7 +39,8 @@ RUN cargo pgrx package --pg-config /usr/bin/pg_config --out-dir /tmp/package \
       --no-default-features --features pg${PG}
 # Makes the package depend on the tests.
 COPY --from=test /tmp/tests-passed /tmp/
-RUN version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) \
+RUN install -D -m 644 LICENSE /tmp/package/usr/share/doc/http_rust/LICENSE \
+ && version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) \
  && tar -C /tmp/package --owner=0 --group=0 -czf \
       "/out/http_rust-${version}-pg${PG}-linux-$(dpkg --print-architecture).tar.gz" usr
 
